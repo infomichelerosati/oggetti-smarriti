@@ -345,7 +345,11 @@
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhnZmRseXltYnZwZG5tb21jeGhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMyMDIzOTgsImV4cCI6MjA3ODc3ODM5OH0.LJB7E--yAm5Nyxti749HVbxskjbURpKGuqK2c2hRBQs'; 
         const FB_GROUP_URL = 'https://www.facebook.com/groups/1636621146667765/';
         const BUCKET_NAME = 'oggetti-photos';
-        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
+        // --- CORREZIONE ERRORE ---
+        // Prima usavi "const supabase = ..." ma la libreria caricata sopra definisce già una variabile "supabase".
+        // Rinominando la variabile locale in "supabaseClient" risolviamo il conflitto.
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         
         let currentUser = null;
         let userProfile = null; 
@@ -428,13 +432,13 @@
 
             try {
                 // Rimuoviamo prima le relazioni
-                await supabase.from('oggetti_smarriti').delete().eq('user_id', currentUser.id);
-                await supabase.from('messaggi').delete().eq('sender_id', currentUser.id);
-                await supabase.from('messaggi').delete().eq('receiver_id', currentUser.id);
-                const { error: errProfile } = await supabase.from('profiles').delete().eq('id', currentUser.id);
+                await supabaseClient.from('oggetti_smarriti').delete().eq('user_id', currentUser.id);
+                await supabaseClient.from('messaggi').delete().eq('sender_id', currentUser.id);
+                await supabaseClient.from('messaggi').delete().eq('receiver_id', currentUser.id);
+                const { error: errProfile } = await supabaseClient.from('profiles').delete().eq('id', currentUser.id);
                 
                 if (errProfile) throw errProfile;
-                await supabase.auth.signOut();
+                await supabaseClient.auth.signOut();
                 window.location.reload();
             } catch (e) {
                 alert("Errore eliminazione: " + e.message);
@@ -454,10 +458,10 @@
             btn.disabled = true; btn.innerText = "Attendi...";
             try {
                 if (isLoginMode) {
-                    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+                    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
                     if (error) throw error; closeAuthModal(); window.location.reload(); 
                 } else {
-                    const { data, error } = await supabase.auth.signUp({ email, password });
+                    const { data, error } = await supabaseClient.auth.signUp({ email, password });
                     if (error) throw error;
                     if (data.session) { showToast("Registrazione completata!"); closeAuthModal(); window.location.reload(); } else { showToast("Controlla la tua email per confermare!"); closeAuthModal(); }
                 }
@@ -467,10 +471,10 @@
 
         async function loginGoogle() { 
             const redirectUrl = 'https://infomichelerosati.github.io/oggetti-smarriti/'; 
-            await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectUrl } }); 
+            await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectUrl } }); 
         }
 
-        async function logout() { await supabase.auth.signOut(); window.location.reload(); }
+        async function logout() { await supabaseClient.auth.signOut(); window.location.reload(); }
 
         function renderCategories() {
             const select = document.getElementById('catSelect');
@@ -621,7 +625,7 @@
                 container.innerHTML = `<div class="text-center py-10"><div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-8 w-8 mx-auto"></div></div>`;
             }
 
-            let query = supabase.from('oggetti_smarriti').select(`*, profiles(email)`).order('created_at', { ascending: false });
+            let query = supabaseClient.from('oggetti_smarriti').select(`*, profiles(email)`).order('created_at', { ascending: false });
             if (currentFilter !== 'Tutti') query = query.eq('categoria', currentFilter);
             if (searchTerm) query = query.or(`titolo.ilike.%${searchTerm}%,descrizione.ilike.%${searchTerm}%`);
             
@@ -674,7 +678,7 @@
 
         async function toggleStatus(itemId, newStatus) {
             if(!confirm("Vuoi segnare questo oggetto come RITROVATO?")) return;
-            const { error } = await supabase.from('oggetti_smarriti').update({ stato: newStatus }).eq('id', itemId);
+            const { error } = await supabaseClient.from('oggetti_smarriti').update({ stato: newStatus }).eq('id', itemId);
             if(error) showToast("Errore: " + error.message); else { showToast("Stato aggiornato!"); loadItems(); }
         }
 
@@ -717,16 +721,16 @@
             if(!text.trim()) { showToast("Scrivi un messaggio!"); return; }
             if (isFound) text = "🎉 [OGGETTO RITROVATO] " + text;
             if (!isAdmin) {
-                const { count } = await supabase.from('messaggi').select('*', { count: 'exact', head: true }).eq('item_id', itemId).eq('sender_id', currentUser.id);
+                const { count } = await supabaseClient.from('messaggi').select('*', { count: 'exact', head: true }).eq('item_id', itemId).eq('sender_id', currentUser.id);
                 if (count >= MAX_MESSAGES) { showToast(`Limite raggiunto (${MAX_MESSAGES} msg).`); closeContactModal(); return; }
             }
-            const { error } = await supabase.from('messaggi').insert({ item_id: itemId, sender_id: currentUser.id, receiver_id: receiverId, testo: text });
+            const { error } = await supabaseClient.from('messaggi').insert({ item_id: itemId, sender_id: currentUser.id, receiver_id: receiverId, testo: text });
             if(error) showToast("Errore: " + error.message); else { showToast("Messaggio inviato!"); closeContactModal(); }
         }
 
         async function checkMessages() {
             if(!currentUser) return;
-            const { count } = await supabase.from('messaggi').select('*', { count: 'exact', head: true }).eq('receiver_id', currentUser.id).eq('letto', false);
+            const { count } = await supabaseClient.from('messaggi').select('*', { count: 'exact', head: true }).eq('receiver_id', currentUser.id).eq('letto', false);
             const badge = document.getElementById('msgBadge');
             if(count > 0) { badge.innerText = count; badge.style.display = 'block'; } else { badge.style.display = 'none'; }
         }
@@ -734,7 +738,7 @@
         async function loadInbox() {
             if (!isAuthorized) return;
             const container = document.getElementById('inboxList'); container.innerHTML = "Caricamento...";
-            const { data: messaggi, error } = await supabase.from('messaggi').select(`*, oggetti_smarriti(titolo)`).eq('receiver_id', currentUser.id).order('created_at', { ascending: false });
+            const { data: messaggi, error } = await supabaseClient.from('messaggi').select(`*, oggetti_smarriti(titolo)`).eq('receiver_id', currentUser.id).order('created_at', { ascending: false });
             if(error) { container.innerHTML = "Errore."; return; }
             if(messaggi.length === 0) { container.innerHTML = `<p class="text-center text-gray-500 mt-10">Nessun messaggio.</p>`; return; }
             container.innerHTML = messaggi.map(msg => `
@@ -745,7 +749,7 @@
                 </div>
             `).join('');
         }
-        async function markAsRead(msgId) { await supabase.from('messaggi').update({ letto: true }).eq('id', msgId); checkMessages(); loadInbox(); }
+        async function markAsRead(msgId) { await supabaseClient.from('messaggi').update({ letto: true }).eq('id', msgId); checkMessages(); loadInbox(); }
         function showInbox() { if(!isAuthorized) return; showSection('inbox'); }
 
         async function submitItem(e) {
@@ -765,12 +769,12 @@
                 try {
                     const compressedFile = await imageCompression(selectedImageFile, { maxSizeMB: 0.5, maxWidthOrHeight: 1024 });
                     const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}`;
-                    const { error } = await supabase.storage.from(BUCKET_NAME).upload(fileName, compressedFile);
-                    if (error) throw error; const { data: urlData } = supabase.storage.from(BUCKET_NAME).getPublicUrl(fileName); publicUrl = urlData.publicUrl;
+                    const { error } = await supabaseClient.storage.from(BUCKET_NAME).upload(fileName, compressedFile);
+                    if (error) throw error; const { data: urlData } = supabaseClient.storage.from(BUCKET_NAME).getPublicUrl(fileName); publicUrl = urlData.publicUrl;
                 } catch (err) { showToast("Errore foto: " + err.message); btn.innerText = "RIPROVA"; btn.disabled = false; return; }
             }
             
-            const { error } = await supabase.from('oggetti_smarriti').insert({ 
+            const { error } = await supabaseClient.from('oggetti_smarriti').insert({ 
                 titolo: title, descrizione: desc, categoria: cat, latitudine: lat || null, longitudine: lng || null, foto_url: publicUrl, stato: 'attivo', data_smarrimento: dateLost || new Date().toISOString() 
             });
             
@@ -783,22 +787,22 @@
         
         async function deleteItem(id) { 
             if(!confirm("Sei sicuro?")) return; 
-            const { data: item } = await supabase.from('oggetti_smarriti').select('foto_url').eq('id', id).single();
+            const { data: item } = await supabaseClient.from('oggetti_smarriti').select('foto_url').eq('id', id).single();
             if (item && item.foto_url) {
-                try { const fileName = item.foto_url.split('/').pop(); await supabase.storage.from(BUCKET_NAME).remove([fileName]); } catch (err) { console.error("Errore cancellazione foto:", err); }
+                try { const fileName = item.foto_url.split('/').pop(); await supabaseClient.storage.from(BUCKET_NAME).remove([fileName]); } catch (err) { console.error("Errore cancellazione foto:", err); }
             }
-            await supabase.from('oggetti_smarriti').delete().eq('id', id);
+            await supabaseClient.from('oggetti_smarriti').delete().eq('id', id);
             loadItems(); showToast("Rimosso!"); 
         }
 
         async function checkUser() {
-            const { data: { session } } = await supabase.auth.getSession();
+            const { data: { session } } = await supabaseClient.auth.getSession();
             currentUser = session?.user;
             const loginBtn = document.getElementById('loginBtn'); const profileBtn = document.getElementById('profileBtn'); const inboxBtn = document.getElementById('inboxBtn');
             const addForm = document.getElementById('addForm'); const loginWarning = document.getElementById('loginWarning'); const pendingAlert = document.getElementById('pendingAlert'); const navAdmin = document.getElementById('nav-admin');
 
             if (currentUser) {
-                const { data: profile } = await supabase.from('profiles').select('*').eq('id', currentUser.id).single();
+                const { data: profile } = await supabaseClient.from('profiles').select('*').eq('id', currentUser.id).single();
                 userProfile = profile; isAdmin = profile?.is_admin || false; isAuthorized = profile?.is_authorized || false;
 
                 loginBtn.classList.add('hidden'); profileBtn.classList.remove('hidden');
@@ -825,8 +829,8 @@
         async function loadAdminPanel() {
             const container = document.getElementById('adminList'); container.innerHTML = '<div class="text-center"><div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-8 w-8 mx-auto"></div></div>';
             const [usersRes, itemsRes] = await Promise.all([
-                 supabase.from('profiles').select('*').order('email', {ascending: true}),
-                 supabase.from('oggetti_smarriti').select('*, profiles(email)').eq('stato', 'ritrovato')
+                 supabaseClient.from('profiles').select('*').order('email', {ascending: true}),
+                 supabaseClient.from('oggetti_smarriti').select('*, profiles(email)').eq('stato', 'ritrovato')
             ]);
             if (usersRes.error || itemsRes.error) { container.innerHTML = "Errore caricamento dati."; return; }
             adminUsersCache = usersRes.data; adminFoundItemsCache = itemsRes.data;
@@ -887,9 +891,9 @@
              container.innerHTML = html;
         }
 
-        async function authorizeUser(userId) { if(!confirm("Autorizzare?")) return; await supabase.from('profiles').update({ is_authorized: true }).eq('id', userId); loadAdminPanel(); showToast("Autorizzato!"); }
-        async function toggleAdmin(userId, state) { if(!confirm(state ? "Nominare Admin?" : "Rimuovere Admin?")) return; await supabase.from('profiles').update({ is_admin: state }).eq('id', userId); showToast("Fatto."); loadAdminPanel(); }
-        async function toggleBan(id, state) { if(!confirm(state ? "Bannare?" : "Riammettere?")) return; await supabase.from('profiles').update({ is_banned: state }).eq('id', id); loadAdminPanel(); showToast("Fatto."); }
+        async function authorizeUser(userId) { if(!confirm("Autorizzare?")) return; await supabaseClient.from('profiles').update({ is_authorized: true }).eq('id', userId); loadAdminPanel(); showToast("Autorizzato!"); }
+        async function toggleAdmin(userId, state) { if(!confirm(state ? "Nominare Admin?" : "Rimuovere Admin?")) return; await supabaseClient.from('profiles').update({ is_admin: state }).eq('id', userId); showToast("Fatto."); loadAdminPanel(); }
+        async function toggleBan(id, state) { if(!confirm(state ? "Bannare?" : "Riammettere?")) return; await supabaseClient.from('profiles').update({ is_banned: state }).eq('id', id); loadAdminPanel(); showToast("Fatto."); }
 
         // --- NUOVA FUNZIONE ELIMINA UTENTE ---
         async function adminDeleteUser(userId) {
@@ -899,22 +903,22 @@
                 // 1. Cancella Annunci (Items)
                 // Nota: In un backend reale faremmo prima una select per cancellare le immagini dallo storage, 
                 // qui ci fidiamo che siano pochi o accettiamo file orfani per semplicità client-side.
-                const { error: errItems } = await supabase.from('oggetti_smarriti').delete().eq('user_id', userId);
+                const { error: errItems } = await supabaseClient.from('oggetti_smarriti').delete().eq('user_id', userId);
                 if(errItems) throw errItems;
 
                 // 2. Cancella Messaggi
-                const { error: errMsg1 } = await supabase.from('messaggi').delete().eq('sender_id', userId);
-                const { error: errMsg2 } = await supabase.from('messaggi').delete().eq('receiver_id', userId);
+                const { error: errMsg1 } = await supabaseClient.from('messaggi').delete().eq('sender_id', userId);
+                const { error: errMsg2 } = await supabaseClient.from('messaggi').delete().eq('receiver_id', userId);
 
                 // 3. Cancella Profilo
-                const { error: errProfile } = await supabase.from('profiles').delete().eq('id', userId);
+                const { error: errProfile } = await supabaseClient.from('profiles').delete().eq('id', userId);
                 if(errProfile) throw errProfile;
 
                 // 4. Opzionale: Prova a cancellare Auth se esiste la funzione RPC
                 // Se non hai creato la funzione SQL 'delete_user_by_admin', questa chiamata fallirà silenziosamente o darà errore, 
                 // ma il profilo sarà comunque sparito rendendo l'utente "fantasma".
                 try {
-                    await supabase.rpc('delete_user_by_admin', { target_user_id: userId });
+                    await supabaseClient.rpc('delete_user_by_admin', { target_user_id: userId });
                 } catch(e) {
                     console.log("RPC non disponibile o errore permessi per auth delete: ", e);
                 }
