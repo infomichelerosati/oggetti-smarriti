@@ -5,20 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Oggetti Smarriti Grosseto</title>
     
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind CSS (statico locale) -->
+    <link rel="stylesheet" href="./vendor/tailwind.css" />
     <!-- Supabase JS -->
-    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="./vendor/supabase.min.js"></script>
     
     <!-- Leaflet + MarkerCluster -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
-    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+    <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
+    <script src="./vendor/leaflet/leaflet.js"></script>
+    <link rel="stylesheet" href="./vendor/leaflet/MarkerCluster.css" />
+    <link rel="stylesheet" href="./vendor/leaflet/MarkerCluster.Default.css" />
+    <script src="./vendor/leaflet/leaflet.markercluster.js"></script>
     
     <!-- Image Compression -->
-    <script src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.0/dist/browser-image-compression.js"></script>
+    <script src="./vendor/browser-image-compression.js"></script>
 
     <style>
         body { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
@@ -102,7 +102,7 @@
             <div id="loginWarning" class="text-center py-8 hidden bg-blue-50 rounded-lg border border-blue-100">
                 <p id="warningText" class="mb-3 text-blue-800 font-medium">Accedi per segnalare un oggetto.</p>
                 <button id="warningBtn" onclick="openAuthModal()" class="bg-blue-600 text-white px-6 py-2 rounded shadow">Accedi / Registrati</button>
-                <p class="text-[10px] text-gray-500 mt-3 px-4">Continuando accetti la Privacy Policy.</p>
+                <p class="text-[10px] text-gray-500 mt-3 px-4">Continuando dichiari di aver letto la <button type="button" onclick="openPolicyModal()" class="text-blue-600 underline font-medium">Privacy Policy &amp; Regole</button>.</p>
             </div>
             <form id="addForm" onsubmit="submitItem(event)">
                 <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Categoria</label>
@@ -188,7 +188,7 @@
 
     <!-- MODALI -->
     
-    <!-- PROFILO / LOGOUT / DELETE -->
+    <!-- PROFILO / LOGOUT / EXPORT / DELETE -->
     <div id="profileModal" class="fixed inset-0 bg-black bg-opacity-60 hidden flex items-center justify-center z-[100] backdrop-blur-sm p-4">
         <div class="bg-white p-6 rounded-2xl max-w-xs w-full shadow-2xl text-center">
             <h3 class="text-xl font-bold mb-2">Il tuo Profilo</h3>
@@ -197,8 +197,11 @@
             <button onclick="logout()" class="w-full bg-gray-200 text-gray-800 font-bold py-3 rounded-xl mb-3 hover:bg-gray-300">ESCI</button>
             
             <hr class="my-4 border-gray-200">
+
+            <button onclick="exportUserData()" id="exportDataBtn" class="w-full bg-blue-50 text-blue-700 border border-blue-200 font-bold py-2.5 rounded-xl mb-2 hover:bg-blue-100 text-xs uppercase tracking-wider">📥 Scarica i miei dati (JSON)</button>
+            <button onclick="openPolicyModal()" class="w-full bg-gray-50 text-gray-700 border border-gray-200 font-bold py-2.5 rounded-xl mb-3 hover:bg-gray-100 text-xs">📄 Privacy Policy &amp; Note Legali</button>
             
-            <button onclick="deleteAccount()" class="w-full bg-red-50 text-red-600 border border-red-100 font-bold py-3 rounded-xl hover:bg-red-100 text-xs uppercase tracking-wider">⚠️ Elimina Account</button>
+            <button onclick="deleteAccount()" id="deleteAccountBtn" class="w-full bg-red-50 text-red-600 border border-red-100 font-bold py-3 rounded-xl hover:bg-red-100 text-xs uppercase tracking-wider">⚠️ Elimina Account</button>
             
             <button onclick="document.getElementById('profileModal').classList.add('hidden')" class="text-gray-400 text-sm py-3 mt-2 w-full">Chiudi</button>
         </div>
@@ -263,8 +266,19 @@
             <div id="emailForm" class="space-y-3">
                 <input type="email" id="authEmail" placeholder="Email" class="w-full p-3 border rounded-lg text-sm">
                 <input type="password" id="authPass" placeholder="Password" class="w-full p-3 border rounded-lg text-sm">
+                <div id="regConsents" class="hidden space-y-2 bg-gray-50 p-3 rounded-lg border border-gray-200 text-left">
+                    <label class="flex items-start gap-2 text-xs text-gray-700 cursor-pointer">
+                        <input type="checkbox" id="consentPrivacy" class="mt-0.5 w-4 h-4 text-blue-600 rounded border-gray-300">
+                        <span>Ho preso visione della <button type="button" onclick="openPolicyModal()" class="text-blue-600 underline font-semibold">Privacy Policy &amp; Regole</button> e accetto le norme della bacheca.</span>
+                    </label>
+                    <label class="flex items-start gap-2 text-xs text-gray-700 cursor-pointer">
+                        <input type="checkbox" id="consentAge" class="mt-0.5 w-4 h-4 text-blue-600 rounded border-gray-300">
+                        <span>Confermo di avere almeno 14 anni (o di agire con il consenso di un genitore/tutore).</span>
+                    </label>
+                </div>
                 <button id="authActionBtn" onclick="handleEmailAuth()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg shadow">Accedi con Email</button>
             </div>
+            <p class="mt-3 text-[11px] text-gray-500 text-center">Accedendo (anche con Google) dichiari di aver letto la <button type="button" onclick="openPolicyModal()" class="text-blue-600 underline font-semibold">Privacy Policy &amp; Note Legali</button>.</p>
             <div class="mt-4 text-center text-sm">
                 <span id="authSwitchText" class="text-gray-600">Non hai un account?</span>
                 <button onclick="toggleAuthMode()" id="authSwitchBtn" class="text-blue-600 font-bold underline ml-1">Registrati</button>
@@ -324,17 +338,25 @@
     </div>
     
     <!-- POLICY MODAL -->
-    <div id="policyModal" class="fixed inset-0 bg-black bg-opacity-60 hidden flex items-center justify-center z-[100] backdrop-blur-sm p-4">
-        <div class="bg-white p-6 rounded-2xl max-w-md w-full shadow-2xl max-h-[80vh] overflow-y-auto">
-            <h3 class="text-lg font-bold mb-2">Privacy & Regole</h3>
-            <div class="text-xs text-gray-600 space-y-2 mb-4 leading-relaxed">
-                <p><strong>1. Gestione Dati:</strong> Questa applicazione è un servizio gratuito offerto alla comunità. L'amministratore non ha fini di lucro. I dati (email, foto, posizione) sono salvati su Supabase (Piattaforma Cloud sicura) al solo scopo di permettere il ritrovamento degli oggetti.</p>
-                <p><strong>2. Posizione e Sicurezza:</strong> La posizione indicata sulla mappa deve riferirsi <u>esclusivamente</u> al luogo dello smarrimento o del ritrovamento (es. una piazza, un parco). <strong>NON indicare mai il tuo indirizzo di casa</strong> o luoghi privati per la tua sicurezza.</p>
-                <p><strong>3. Responsabilità:</strong> L'utente è l'unico responsabile dei contenuti pubblicati. È vietato pubblicare foto di documenti d'identità leggibili, dati sensibili altrui o contenuti offensivi.</p>
-                <p><strong>4. Rimozione:</strong> Puoi cancellare i tuoi annunci in qualsiasi momento. Gli amministratori si riservano il diritto di rimuovere contenuti inappropriati e bannare utenti senza preavviso.</p>
-                <p><strong>5. Contatti:</strong> Il sistema di messaggistica serve solo per accordarsi sul ritrovamento. È vietato spam o molestie.</p>
+    <div id="policyModal" class="fixed inset-0 bg-black bg-opacity-60 hidden flex items-center justify-center z-[110] backdrop-blur-sm p-4">
+        <div class="bg-white p-6 rounded-2xl max-w-md w-full shadow-2xl max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center mb-3 border-b pb-2">
+                <h3 class="text-lg font-bold text-gray-800">Privacy Policy &amp; Note Legali</h3>
+                <button onclick="document.getElementById('policyModal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600 text-xl px-1">✕</button>
             </div>
-            <button onclick="document.getElementById('policyModal').classList.add('hidden')" class="w-full bg-gray-200 text-gray-800 font-bold py-2 rounded-lg">Chiudi</button>
+            <div class="text-xs text-gray-600 space-y-2.5 mb-4 leading-relaxed overflow-y-auto pr-1">
+                <p><strong>1. Titolare del Trattamento (Art. 13 GDPR):</strong> Questa applicazione (<em>Oggetti Smarriti Grosseto</em>) è un progetto comunitario <strong>100% gratuito, senza pubblicità e senza fini di lucro</strong>, gestito da <strong>Michele Rosati</strong>. Contatto Titolare: <a id="privacyEmailLink" href="#" class="text-blue-600 underline font-medium">caricamento...</a>.</p>
+                <p><strong>2. Dati Trattati, Finalità e Base Giuridica:</strong> Raccogliamo solo i dati necessari al funzionamento della bacheca: indirizzo email e stato di autorizzazione del profilo, annunci pubblicati, foto caricate, coordinate approssimative indicate sulla mappa e messaggi scambiati tra utenti. Base giuridica: esecuzione del servizio richiesto dall'utente (<strong>art. 6.1.b GDPR</strong>) e legittimo interesse alla moderazione, approvazione manuale degli account e sicurezza della community (<strong>art. 6.1.f GDPR</strong>).</p>
+                <p><strong>3. Servizi Terzi e Nessun Tracking:</strong> Non utilizziamo cookie di profilazione, pubblicità o sistemi di analytics (es. Google Analytics), né carichiamo librerie da CDN esterni. I dati sono ospitati su <strong>Supabase Cloud</strong> (autenticazione, database, storage immagini). Il sito statico è ospitato su <strong>GitHub Pages</strong>. Se scegli di accedere tramite <strong>Google OAuth</strong>, Google trasmette solo email e identificativo di accesso secondo la propria informativa. La consultazione delle mappe carica tessere grafiche da <strong>OpenStreetMap</strong>; eventuali clic su "Copia e Vai" o "Apri navigatore" aprono volontariamente link esterni verso <strong>Facebook</strong> o <strong>Google Maps</strong>.</p>
+                <p><strong>4. Età Minima (Art. 8 GDPR):</strong> La registrazione è consentita a utenti con almeno <strong>14 anni</strong> (art. 2-quinquies D.Lgs. 196/2003) o con il consenso del genitore/tutore.</p>
+                <p><strong>5. Conservazione e Diritti (Artt. 15–22 GDPR):</strong> I dati restano attivi finché l'annuncio o l'account non vengono eliminati. Dal tuo <strong>Profilo</strong> puoi in qualsiasi momento <strong>scaricare tutti i tuoi dati in formato JSON</strong> (artt. 15 e 20) ed <strong>eliminare autonomamente</strong> profilo, annunci, foto caricate e messaggi (art. 17). Per richiedere la cancellazione definitiva di eventuali credenziali residue di autenticazione o per esercitare altri diritti puoi scrivere al Titolare. Hai inoltre diritto di proporre reclamo al <strong>Garante per la protezione dei dati personali</strong> (<a href="https://www.garanteprivacy.it" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline">garanteprivacy.it</a>).</p>
+                <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-amber-900">
+                    <p class="font-bold mb-1">⚖️ Avviso Legale su Documenti e Oggetti Rinvenuti (Art. 927 c.c.):</p>
+                    <p>Ai sensi dell'<strong>art. 927 c.c.</strong>, documenti d'identità, patenti, tessere sanitarie, carte di pagamento, chiavi o beni di valore rinvenuti devono essere consegnati senza ritardo all'<strong>Ufficio Oggetti Rinvenuti del Comune</strong> o alla <strong>Polizia Locale / Forze dell'Ordine</strong>. È severamente vietato pubblicare foto con dati personali leggibili di terzi, targhe o indirizzi privati: sulla mappa va indicato esclusivamente un luogo pubblico generico, <strong>mai la propria abitazione</strong>.</p>
+                </div>
+                <p><strong>6. Esonero di Responsabilità (Servizio "così com'è"):</strong> L'app è una bacheca comunitaria gratuita fornita <em>as-is</em>. Ogni utente è l'unico responsabile dei contenuti pubblicati. Per eventuali scambi o restituzioni, incontrarsi sempre in luoghi pubblici e frequentati. Il Titolare e gli amministratori possono rimuovere annunci o sospendere account che violino queste regole.</p>
+            </div>
+            <button onclick="document.getElementById('policyModal').classList.add('hidden')" class="w-full bg-gray-200 text-gray-800 font-bold py-2.5 rounded-lg hover:bg-gray-300">Chiudi</button>
         </div>
     </div>
 
@@ -378,6 +400,12 @@
         const MAX_MESSAGES = 2;
 
         async function init() {
+            const addr = ['info.michele.rosati', 'gmail.com'].join('@');
+            const emailEl = document.getElementById('privacyEmailLink');
+            if (emailEl) {
+                emailEl.href = 'mailto:' + addr;
+                emailEl.textContent = addr;
+            }
             // Set data default a oggi
             document.getElementById('dateLost').valueAsDate = new Date();
             
@@ -415,8 +443,20 @@
         function openHelpModal() { document.getElementById('helpModal').classList.remove('hidden'); }
         function closeHelpModal() { document.getElementById('helpModal').classList.add('hidden'); }
 
-        function openAuthModal() { document.getElementById('authModal').classList.remove('hidden'); isLoginMode = true; updateAuthUI(); }
-        function closeAuthModal() { document.getElementById('authModal').classList.add('hidden'); document.getElementById('authEmail').value = ''; document.getElementById('authPass').value = ''; }
+        function openAuthModal() {
+            document.getElementById('authModal').classList.remove('hidden');
+            isLoginMode = true;
+            document.getElementById('consentPrivacy').checked = false;
+            document.getElementById('consentAge').checked = false;
+            updateAuthUI();
+        }
+        function closeAuthModal() {
+            document.getElementById('authModal').classList.add('hidden');
+            document.getElementById('authEmail').value = '';
+            document.getElementById('authPass').value = '';
+            document.getElementById('consentPrivacy').checked = false;
+            document.getElementById('consentAge').checked = false;
+        }
         function toggleAuthMode() { isLoginMode = !isLoginMode; updateAuthUI(); }
         
         // Gestione Profilo
@@ -424,21 +464,92 @@
             document.getElementById('userEmailDisplay').innerText = currentUser ? currentUser.email : '';
             document.getElementById('profileModal').classList.remove('hidden'); 
         }
+
+        async function exportUserData() {
+            if (!currentUser) return;
+            const btn = document.getElementById('exportDataBtn');
+            const origText = btn.innerText;
+            btn.innerText = "ESPORTAZIONE...";
+            btn.disabled = true;
+
+            try {
+                const [profRes, itemsRes, msgRes] = await Promise.all([
+                    supabaseClient.from('profiles').select('*').eq('id', currentUser.id).single(),
+                    supabaseClient.from('oggetti_smarriti').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false }),
+                    supabaseClient.from('messaggi').select('*').or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`).order('created_at', { ascending: false })
+                ]);
+
+                const payload = {
+                    exported_at: new Date().toISOString(),
+                    app: "Oggetti Smarriti Grosseto",
+                    user: {
+                        id: currentUser.id,
+                        email: currentUser.email,
+                        created_at: currentUser.created_at || null
+                    },
+                    profile: profRes.data || null,
+                    oggetti_smarriti: itemsRes.data || [],
+                    messaggi: msgRes.data || []
+                };
+
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `oggetti-smarriti-miei-dati-${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast("Dati esportati!");
+            } catch (e) {
+                alert("Errore esportazione: " + e.message);
+            } finally {
+                btn.innerText = origText;
+                btn.disabled = false;
+            }
+        }
         
         async function deleteAccount() {
-            if(!confirm("SEI SICURO?\nQuesta azione eliminerà PER SEMPRE tutti i tuoi dati, annunci e messaggi. Non si può annullare.")) return;
-            const btn = document.querySelector('#profileModal button.bg-red-50');
+            if (!currentUser) return;
+            const confirmation = prompt("ATTENZIONE: questa azione eliminerà PER SEMPRE il tuo profilo, tutti i tuoi annunci, le foto caricate e i messaggi.\n\nPer confermare, digita esattamente: ELIMINA");
+            if (confirmation !== 'ELIMINA') {
+                if (confirmation !== null) showToast("Conferma non valida. Account non eliminato.");
+                return;
+            }
+            const btn = document.getElementById('deleteAccountBtn');
             btn.innerText = "ELIMINAZIONE..."; btn.disabled = true;
 
             try {
-                // Rimuoviamo prima le relazioni
+                // 1. Rimuovi prima le foto dallo Storage
+                try {
+                    const { data: userItems } = await supabaseClient.from('oggetti_smarriti').select('foto_url').eq('user_id', currentUser.id);
+                    const fileNames = (userItems || [])
+                        .map(i => i.foto_url ? i.foto_url.split('/').pop().split('?')[0] : null)
+                        .filter(Boolean);
+                    if (fileNames.length > 0) {
+                        await supabaseClient.storage.from(BUCKET_NAME).remove(fileNames);
+                    }
+                } catch (storageErr) {
+                    console.error("Errore pulizia foto storage:", storageErr);
+                }
+
+                // 2. Rimuovi record DB
                 await supabaseClient.from('oggetti_smarriti').delete().eq('user_id', currentUser.id);
                 await supabaseClient.from('messaggi').delete().eq('sender_id', currentUser.id);
                 await supabaseClient.from('messaggi').delete().eq('receiver_id', currentUser.id);
                 const { error: errProfile } = await supabaseClient.from('profiles').delete().eq('id', currentUser.id);
-                
                 if (errProfile) throw errProfile;
+
+                // 3. Tentativo best-effort di rimozione record auth.users via RPC
+                try {
+                    await supabaseClient.rpc('delete_own_account');
+                } catch (rpcErr) {
+                    console.log("RPC delete_own_account non disponibile:", rpcErr);
+                }
+
                 await supabaseClient.auth.signOut();
+                alert("Account, profilo, annunci, foto e messaggi eliminati. Se desideri anche la rimozione di eventuali credenziali residue dal sistema di autenticazione, scrivi al Titolare indicato nella Privacy Policy.");
                 window.location.reload();
             } catch (e) {
                 alert("Errore eliminazione: " + e.message);
@@ -448,13 +559,27 @@
 
         function updateAuthUI() {
             const title = document.getElementById('authTitle'); const btn = document.getElementById('authActionBtn'); const switchText = document.getElementById('authSwitchText'); const switchBtn = document.getElementById('authSwitchBtn');
-            if (isLoginMode) { title.innerText = "Accedi"; btn.innerText = "Accedi con Email"; switchText.innerText = "Non hai un account?"; switchBtn.innerText = "Registrati"; } 
-            else { title.innerText = "Registrati"; btn.innerText = "Crea Account"; switchText.innerText = "Hai già un account?"; switchBtn.innerText = "Accedi"; }
+            const regConsents = document.getElementById('regConsents');
+            if (isLoginMode) {
+                title.innerText = "Accedi"; btn.innerText = "Accedi con Email"; switchText.innerText = "Non hai un account?"; switchBtn.innerText = "Registrati";
+                if (regConsents) regConsents.classList.add('hidden');
+            } else {
+                title.innerText = "Registrati"; btn.innerText = "Crea Account"; switchText.innerText = "Hai già un account?"; switchBtn.innerText = "Accedi";
+                if (regConsents) regConsents.classList.remove('hidden');
+            }
         }
 
         async function handleEmailAuth() {
             const email = document.getElementById('authEmail').value; const password = document.getElementById('authPass').value; const btn = document.getElementById('authActionBtn');
             if (!email || !password) { showToast("Inserisci email e password"); return; }
+            if (!isLoginMode) {
+                const cPrivacy = document.getElementById('consentPrivacy').checked;
+                const cAge = document.getElementById('consentAge').checked;
+                if (!cPrivacy || !cAge) {
+                    showToast("Accetta la Privacy Policy e conferma l'età minima (14+)");
+                    return;
+                }
+            }
             btn.disabled = true; btn.innerText = "Attendi...";
             try {
                 if (isLoginMode) {
@@ -625,7 +750,7 @@
                 container.innerHTML = `<div class="text-center py-10"><div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-8 w-8 mx-auto"></div></div>`;
             }
 
-            let query = supabaseClient.from('oggetti_smarriti').select(`*, profiles(email)`).order('created_at', { ascending: false });
+            let query = supabaseClient.from('oggetti_smarriti').select('*').order('created_at', { ascending: false });
             if (currentFilter !== 'Tutti') query = query.eq('categoria', currentFilter);
             if (searchTerm) query = query.or(`titolo.ilike.%${searchTerm}%,descrizione.ilike.%${searchTerm}%`);
             
@@ -900,9 +1025,20 @@
             if(!confirm("⚠️ ATTENZIONE: Questa azione è irreversibile!\n\nEliminare l'utente cancellerà:\n- Tutti i suoi annunci\n- Il suo profilo\n- I suoi messaggi\n\nProcedere?")) return;
 
             try {
-                // 1. Cancella Annunci (Items)
-                // Nota: In un backend reale faremmo prima una select per cancellare le immagini dallo storage, 
-                // qui ci fidiamo che siano pochi o accettiamo file orfani per semplicità client-side.
+                // 1. Rimuovi prima le foto dallo Storage
+                try {
+                    const { data: userItems } = await supabaseClient.from('oggetti_smarriti').select('foto_url').eq('user_id', userId);
+                    const fileNames = (userItems || [])
+                        .map(i => i.foto_url ? i.foto_url.split('/').pop().split('?')[0] : null)
+                        .filter(Boolean);
+                    if (fileNames.length > 0) {
+                        await supabaseClient.storage.from(BUCKET_NAME).remove(fileNames);
+                    }
+                } catch (storageErr) {
+                    console.error("Errore pulizia foto storage:", storageErr);
+                }
+
+                // 2. Cancella Annunci (Items)
                 const { error: errItems } = await supabaseClient.from('oggetti_smarriti').delete().eq('user_id', userId);
                 if(errItems) throw errItems;
 
