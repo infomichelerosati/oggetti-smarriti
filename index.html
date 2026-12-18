@@ -413,7 +413,9 @@
         // --- CORREZIONE ERRORE ---
         // Prima usavi "const supabase = ..." ma la libreria caricata sopra definisce già una variabile "supabase".
         // Rinominando la variabile locale in "supabaseClient" risolviamo il conflitto.
-        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { storageKey: 'oggetti-smarriti-auth-v1' }
+        });
         
         let currentUser = null;
         let userProfile = null; 
