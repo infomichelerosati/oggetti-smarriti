@@ -910,7 +910,7 @@
                 container.innerHTML = `<div class="text-center py-10"><div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-8 w-8 mx-auto"></div></div>`;
             }
 
-            let query = supabaseClient.from('oggetti_smarriti').select('*').order('created_at', { ascending: false });
+            let query = supabaseClient.from('oggetti_smarriti').select('*').order('data_smarrimento', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false });
             if (currentFilter !== 'Tutti') query = query.eq('categoria', currentFilter);
             if (searchTerm) query = query.or(`titolo.ilike.%${searchTerm}%,descrizione.ilike.%${searchTerm}%`);
             
@@ -1227,7 +1227,7 @@
             container.innerHTML = '<div class="text-center py-8"><div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-8 w-8 mx-auto"></div></div>';
             const [usersRes, itemsRes] = await Promise.all([
                 supabaseClient.from('profiles').select('*').order('email', { ascending: true }),
-                supabaseClient.from('oggetti_smarriti').select('*, profiles(email)').order('created_at', { ascending: false })
+                supabaseClient.from('oggetti_smarriti').select('*, profiles(email)').order('data_smarrimento', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false })
             ]);
             if (usersRes.error || itemsRes.error) {
                 container.innerHTML = '<p class="text-center text-red-500 text-sm py-6">Errore caricamento dati.</p>';
