@@ -758,13 +758,7 @@
         }
 
         function getExternalLinkLabel(urlStr) {
-            try {
-                const host = new URL(urlStr).hostname.toLowerCase();
-                if (host.includes('facebook.com') || host.includes('fb.com') || host.includes('fb.watch')) {
-                    return '🔗 Post FB';
-                }
-            } catch (e) {}
-            return '🔗 Link';
+            return '🔗 Post Originale';
         }
 
         function toggleExpand(id) {
