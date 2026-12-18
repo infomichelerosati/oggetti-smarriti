@@ -97,8 +97,8 @@
 
         <!-- ADD SECTION -->
         <div id="addSection" class="hidden p-4 max-w-lg mx-auto bg-white min-h-full">
-            <h2 class="text-xl font-bold mb-1">Nuova Segnalazione</h2>
-            <p class="text-gray-500 text-sm mb-4">Compila i dati per aiutare la ricerca.</p>
+            <h2 id="addSectionTitle" class="text-xl font-bold mb-1">Nuova Segnalazione</h2>
+            <p id="addSectionSubtitle" class="text-gray-500 text-sm mb-4">Compila i dati per aiutare la ricerca.</p>
             <div id="loginWarning" class="text-center py-8 hidden bg-blue-50 rounded-lg border border-blue-100">
                 <p id="warningText" class="mb-3 text-blue-800 font-medium">Accedi per segnalare un oggetto.</p>
                 <button id="warningBtn" onclick="openAuthModal()" class="bg-blue-600 text-white px-6 py-2 rounded shadow">Accedi / Registrati</button>
@@ -151,6 +151,7 @@
                 <input type="hidden" id="lat"><input type="hidden" id="lng">
                 
                 <button type="submit" id="submitBtn" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg shadow-lg mt-2 active:scale-95 transition-transform">PUBBLICA</button>
+                <button type="button" id="cancelEditBtn" onclick="cancelEditItem()" class="hidden w-full bg-gray-200 text-gray-700 font-bold py-3 rounded-lg mt-2 hover:bg-gray-300">ANNULLA MODIFICA</button>
             </form>
         </div>
 
@@ -388,6 +389,9 @@
 
         // GESTIONE FOTO UNIFICATA
         let selectedImageFile = null;
+        let editingItemId = null;
+        let editingExistingPhotoUrl = null;
+        let editingPhotoRemoved = false;
 
         // MAPPA GLOBALE & CLUSTERING
         let globalMap = null;
@@ -425,6 +429,7 @@
             const file = event.target.files[0];
             if (file) {
                 selectedImageFile = file;
+                editingPhotoRemoved = false;
                 // Mostra Anteprima
                 const reader = new FileReader();
                 reader.onload = function(e) {
@@ -437,10 +442,94 @@
 
         function removeImage() {
             selectedImageFile = null;
+            if (editingItemId !== null && editingExistingPhotoUrl) {
+                editingPhotoRemoved = true;
+            }
             document.getElementById('previewImg').src = '';
             document.getElementById('imagePreview').classList.add('hidden');
             document.getElementById('cameraInput').value = '';
             document.getElementById('galleryInput').value = '';
+        }
+
+        function resetEditMode() {
+            editingItemId = null;
+            editingExistingPhotoUrl = null;
+            editingPhotoRemoved = false;
+            document.getElementById('addForm').reset();
+            document.getElementById('dateLost').valueAsDate = new Date();
+            document.getElementById('lat').value = '';
+            document.getElementById('lng').value = '';
+            removeImage();
+            if (marker && map) {
+                map.removeLayer(marker);
+                marker = null;
+            }
+            if (map) map.setView([42.7600, 11.1100], 14);
+            document.getElementById('addSectionTitle').innerText = "Nuova Segnalazione";
+            document.getElementById('addSectionSubtitle').innerText = "Compila i dati per aiutare la ricerca.";
+            document.getElementById('submitBtn').innerText = "PUBBLICA";
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+        }
+
+        function cancelEditItem() {
+            resetEditMode();
+            showSection('list');
+        }
+
+        function startEditItem(itemId) {
+            const item = allItemsData.find(i => i.id === itemId);
+            const canEdit = currentUser && item && (currentUser.id === item.user_id || isAdmin);
+            if (!canEdit) {
+                showToast("Puoi modificare solo i tuoi annunci.");
+                return;
+            }
+
+            editingItemId = item.id;
+            editingExistingPhotoUrl = item.foto_url || null;
+            editingPhotoRemoved = false;
+            selectedImageFile = null;
+
+            document.getElementById('catSelect').value = item.categoria || CATEGORIES[0];
+            document.getElementById('dateLost').value = item.data_smarrimento ? String(item.data_smarrimento).slice(0, 10) : '';
+            document.getElementById('title').value = item.titolo || '';
+            document.getElementById('desc').value = item.descrizione || '';
+            document.getElementById('linkEsterno').value = item.contatto || '';
+            document.getElementById('lat').value = item.latitudine || '';
+            document.getElementById('lng').value = item.longitudine || '';
+
+            document.getElementById('cameraInput').value = '';
+            document.getElementById('galleryInput').value = '';
+            if (item.foto_url) {
+                document.getElementById('previewImg').src = item.foto_url;
+                document.getElementById('imagePreview').classList.remove('hidden');
+            } else {
+                document.getElementById('previewImg').src = '';
+                document.getElementById('imagePreview').classList.add('hidden');
+            }
+
+            document.getElementById('addSectionTitle').innerText = "Modifica Segnalazione";
+            document.getElementById('addSectionSubtitle').innerText = "Aggiorna i dati dell'annuncio.";
+            document.getElementById('submitBtn').innerText = "SALVA MODIFICHE";
+            document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+            showSection('add', true);
+
+            setTimeout(() => {
+                if (!map) return;
+                map.invalidateSize();
+                if (marker) {
+                    map.removeLayer(marker);
+                    marker = null;
+                }
+                if (item.latitudine && item.longitudine) {
+                    const latNum = parseFloat(item.latitudine);
+                    const lngNum = parseFloat(item.longitudine);
+                    map.setView([latNum, lngNum], 15);
+                    marker = L.marker([latNum, lngNum]).addTo(map);
+                } else {
+                    map.setView([42.7600, 11.1100], 14);
+                }
+            }, 250);
         }
 
         function openHelpModal() { document.getElementById('helpModal').classList.remove('hidden'); }
@@ -626,7 +715,10 @@
             loadItems();
         }
 
-        function showSection(id) {
+        function showSection(id, keepEditState = false) {
+            if (id === 'add' && !keepEditState && editingItemId !== null) {
+                resetEditMode();
+            }
             ['listSection', 'addSection', 'adminSection', 'inboxSection', 'mapSection'].forEach(sid => document.getElementById(sid).classList.add('hidden'));
             document.getElementById(id + 'Section').classList.remove('hidden');
             
@@ -819,6 +911,7 @@
                             </div>
                             <div class="flex gap-2">
                                 ${(isOwner && !isRitrovato) ? `<button onclick="toggleStatus(${item.id}, 'ritrovato')" class="text-green-600 text-xs font-medium px-2 py-1 hover:bg-green-50 rounded border border-green-100">✅ Trovato!</button>` : ''}
+                                ${canDelete ? `<button onclick="startEditItem(${item.id})" class="text-amber-600 text-xs font-medium px-2 py-1 hover:bg-amber-50 rounded" title="Modifica annuncio">✏️</button>` : ''}
                                 ${canDelete ? `<button onclick="editItemLink(${item.id})" class="text-indigo-500 text-xs font-medium px-2 py-1 hover:bg-indigo-50 rounded" title="Aggiungi/Modifica link Facebook">🔗</button>` : ''}
                                 ${canDelete ? `<button onclick="deleteItem(${item.id})" class="text-red-500 text-xs font-medium px-2 py-1 hover:bg-red-50 rounded">🗑️</button>` : ''}
                             </div>
@@ -948,6 +1041,74 @@
                 }
             }
             
+            if (editingItemId !== null) {
+                const targetItem = allItemsData.find(i => i.id === editingItemId);
+                if (!targetItem || !currentUser || (currentUser.id !== targetItem.user_id && !isAdmin)) {
+                    showToast("Puoi modificare solo i tuoi annunci.");
+                    btn.innerText = "SALVA MODIFICHE";
+                    btn.disabled = false;
+                    return;
+                }
+
+                let finalPhotoUrl = editingExistingPhotoUrl;
+                if (selectedImageFile) {
+                    try {
+                        const compressedFile = await imageCompression(selectedImageFile, { maxSizeMB: 0.5, maxWidthOrHeight: 1024 });
+                        const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}`;
+                        const { error } = await supabaseClient.storage.from(BUCKET_NAME).upload(fileName, compressedFile);
+                        if (error) throw error;
+                        const { data: urlData } = supabaseClient.storage.from(BUCKET_NAME).getPublicUrl(fileName);
+                        finalPhotoUrl = urlData.publicUrl;
+                        if (editingExistingPhotoUrl) {
+                            try {
+                                const oldName = editingExistingPhotoUrl.split('/').pop().split('?')[0];
+                                if (oldName) await supabaseClient.storage.from(BUCKET_NAME).remove([oldName]);
+                            } catch (e) {}
+                        }
+                    } catch (err) {
+                        showToast("Errore foto: " + err.message);
+                        btn.innerText = "SALVA MODIFICHE";
+                        btn.disabled = false;
+                        return;
+                    }
+                } else if (editingPhotoRemoved) {
+                    finalPhotoUrl = null;
+                    if (editingExistingPhotoUrl) {
+                        try {
+                            const oldName = editingExistingPhotoUrl.split('/').pop().split('?')[0];
+                            if (oldName) await supabaseClient.storage.from(BUCKET_NAME).remove([oldName]);
+                        } catch (e) {}
+                    }
+                }
+
+                let upd = supabaseClient.from('oggetti_smarriti').update({
+                    titolo: title,
+                    descrizione: desc,
+                    categoria: cat,
+                    latitudine: lat || null,
+                    longitudine: lng || null,
+                    foto_url: finalPhotoUrl,
+                    data_smarrimento: dateLost || new Date().toISOString(),
+                    contatto: safeLink
+                }).eq('id', editingItemId);
+                if (!isAdmin) upd = upd.eq('user_id', currentUser.id);
+
+                const { error } = await upd;
+                if (error) {
+                    showToast("Errore: " + error.message);
+                    btn.innerText = "SALVA MODIFICHE";
+                    btn.disabled = false;
+                    return;
+                }
+
+                resetEditMode();
+                showToast("Annuncio aggiornato!");
+                showSection('list');
+                loadItems();
+                btn.disabled = false;
+                return;
+            }
+
             let publicUrl = null;
             // USA LA VARIABILE GLOBALE selectedImageFile
             if (selectedImageFile) {
